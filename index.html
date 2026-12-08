@@ -1,0 +1,1097 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CRITICAL ALERT - Emergency Response Projector</title>
+<style>
+  @font-face { font-family:'InterLocal'; font-weight:700; src:url('fonts/Inter-Bold.woff') format('woff'); }
+  @font-face { font-family:'InterLocal'; font-weight:800; src:url('fonts/Inter-ExtraBold.woff') format('woff'); }
+  @font-face { font-family:'InterLocal'; font-weight:900; src:url('fonts/Inter-Black.woff') format('woff'); }
+  :root { --ui: 'InterLocal','Inter','Segoe UI','Helvetica Neue',Arial,sans-serif; }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    user-select: none;
+  }
+
+  body, html {
+    width: 100%;
+    height: 100%;
+    background-color: #090202;
+    color: #ffffff;
+    font-family: var(--ui);
+    overflow: hidden;
+  }
+
+  /* Control Room Background Layer */
+  #bg-layer {
+    position: fixed;
+    inset: 0;
+    background-image: url('control_room_bg.png');
+    background-size: cover;
+    background-position: center;
+    filter: brightness(0.32) contrast(1.25) saturate(1.4);
+    z-index: 1;
+  }
+
+  /* Dark Vignette & Red Siren Wash */
+  #vignette {
+    position: fixed;
+    inset: 0;
+    background: radial-gradient(circle at center, rgba(30, 0, 0, 0.45) 0%, rgba(5, 0, 0, 0.92) 100%);
+    z-index: 2;
+  }
+
+  #red-strobe {
+    position: fixed;
+    inset: 0;
+    background: radial-gradient(circle at 50% 10%, rgba(255, 20, 20, 0.45), transparent 70%);
+    opacity: 0;
+    z-index: 3;
+    pointer-events: none;
+  }
+
+  .strobe-active {
+    animation: sirenFlash 1.2s infinite ease-in-out;
+  }
+
+  @keyframes sirenFlash {
+    0%, 100% { opacity: 0.12; }
+    50% { opacity: 0.85; }
+  }
+
+  /* Main Broadcast Frame */
+  #broadcast-frame {
+    position: relative;
+    z-index: 10;
+    width: 88vw;
+    height: 82vh;
+    margin: 9vh auto;
+    border: 3px solid #ff2a2a;
+    box-shadow: 0 0 40px rgba(255, 30, 30, 0.45), inset 0 0 50px rgba(255, 0, 0, 0.25);
+    background: rgba(12, 2, 2, 0.78);
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    overflow: hidden;
+  }
+
+  /* Hazard Stripes Top & Bottom */
+  .hazard-bar {
+    height: 22px;
+    width: 100%;
+    background: repeating-linear-gradient(
+      -45deg,
+      #ff1e1e,
+      #ff1e1e 18px,
+      #140303 18px,
+      #140303 36px
+    );
+    border-bottom: 2px solid #ff3b3b;
+    flex-shrink: 0;
+  }
+  .hazard-bar.bottom {
+    border-bottom: none;
+    border-top: 2px solid #ff3b3b;
+  }
+
+  /* Top Banner Header */
+  #top-header {
+    text-align: center;
+    padding: 16px 20px 8px;
+    border-bottom: 1px solid rgba(255, 50, 50, 0.35);
+    background: linear-gradient(180deg, rgba(160, 0, 0, 0.35) 0%, transparent 100%);
+  }
+
+  #main-alert-title {
+    font-family: var(--ui);
+    font-size: clamp(2.2rem, 4.8vw, 4.4rem);
+    font-weight: 900;
+    letter-spacing: 0.14em;
+    color: #ffffff;
+    text-shadow: 0 0 18px #ff1a1a, 0 0 36px #ff0000;
+    text-transform: uppercase;
+  }
+
+  /* Center Stage */
+  #stage {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 20px 40px;
+    text-align: center;
+    position: relative;
+  }
+
+  /* Intro Slide Styling */
+  .slide-kicker {
+    font-size: clamp(1.5rem, 2.8vw, 2.5rem);
+    font-weight: 700;
+    color: #ff6b6b;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    margin-bottom: 12px;
+    text-shadow: 0 0 12px rgba(255, 40, 40, 0.6);
+  }
+
+  .slide-headline {
+    font-family: var(--ui);
+    font-size: clamp(2.8rem, 6.2vw, 5.8rem);
+    font-weight: 900;
+    color: #ffffff;
+    line-height: 1.12;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+    text-shadow: 0 0 25px rgba(255, 30, 30, 0.85);
+  }
+
+  .slide-sub {
+    font-size: clamp(1.4rem, 2.5vw, 2.2rem);
+    font-weight: 700;
+    color: #ffd1d1;
+    margin-top: 16px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .fade-in-up {
+    animation: fadeInUp 0.45s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  }
+
+  @keyframes fadeInUp {
+    from { opacity: 0; transform: translateY(18px) scale(0.97); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+
+  /* ===== FINAL SCREEN: big timer + full crisis briefing (stays on screen) ===== */
+  body.final #broadcast-frame { width: 97vw; height: 96vh; margin: 2vh auto; }
+  body.final .hazard-bar { height: 12px; }
+  body.final #top-header { padding: 6px 20px 4px; }
+  body.final #main-alert-title { font-size: clamp(1.4rem, 2.6vw, 2.6rem); }
+  body.final #stage { padding: 1vh 1.2vw; }
+  body.final #bottom-footer { padding: 5px 16px; }
+
+  #final-dashboard {
+    display: none;
+    width: 100%;
+    height: 100%;
+    flex-direction: column;
+    gap: 3.2vh;
+    padding: 1.2vh 1.6vw 1vh;
+  }
+  .fd-top { flex: 0 0 auto; display:flex; flex-direction:column; align-items:center; text-align:center; }
+  .fd-top h2 {
+    font-size: clamp(1.4rem, 2.5vw, 2.6rem);
+    color: #ff5a5a; letter-spacing: 0.14em; text-transform: uppercase; font-weight: 800; line-height: 1.15;
+  }
+  .fd-top p {
+    font-size: clamp(1.1rem, 1.8vw, 1.9rem);
+    color: #fff; letter-spacing: 0.1em; font-weight: 700; margin-top: 1vh; opacity: .95;
+  }
+  #countdown-display {
+    font-family: var(--ui);
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: 'tnum' 1;
+    font-size: clamp(4rem, 15vh, 10rem);
+    font-weight: 900;
+    color: #ff2a2a;
+    line-height: 1;
+    letter-spacing: 0.02em;
+    text-shadow: 0 0 24px rgba(255,25,25,.75), 0 0 60px rgba(255,0,0,.4);
+    margin-top: 2vh;
+  }
+  .timer-critical { animation: pulseUrgent 0.6s infinite alternate; }
+  @keyframes pulseUrgent { from { color:#ff2a2a; transform:scale(1);} to { color:#fff; transform:scale(1.03);} }
+
+  #crisis-summary-grid {
+    flex: 1 1 0; min-height: 0; width: 100%;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    grid-template-rows: repeat(2, 1fr);
+    gap: 2.4vh 2vw;
+  }
+  .crisis-card {
+    min-height: 0;
+    display: flex; flex-direction: column; justify-content: center; align-items: flex-start;
+    gap: 1.2vh;
+    background: rgba(40, 6, 6, 0.8);
+    border: 1px solid rgba(255, 80, 80, 0.35);
+    border-left: 6px solid #ff3030;
+    border-radius: 6px;
+    padding: 2vh 2vw;
+    text-align: left;
+  }
+  .crisis-card.danger {
+    background: rgba(78, 8, 8, 0.85);
+    border-color: rgba(255, 70, 70, 0.7);
+    box-shadow: 0 0 26px rgba(255, 30, 30, 0.3);
+  }
+  .crisis-card-label {
+    font-size: clamp(0.85rem, 1.15vw, 1.3rem);
+    color: #ff9c9c; text-transform: uppercase; letter-spacing: 0.14em; font-weight: 700; line-height: 1.2;
+  }
+  .crisis-card-value {
+    font-family: var(--ui);
+    font-variant-numeric: tabular-nums;
+    font-size: clamp(1.8rem, 3.6vw, 4rem);
+    color: #fff; font-weight: 900; letter-spacing: -0.01em; line-height: 1.05; white-space: nowrap;
+  }
+  .crisis-card.danger .crisis-card-value { color: #ff5b5b; }
+  .crisis-card-note {
+    font-size: clamp(0.85rem, 1.1vw, 1.25rem);
+    color: #e6b8b8; letter-spacing: 0.04em; font-weight: 600; line-height: 1.25;
+  }
+
+  /* Footer Bar */
+  #bottom-footer {
+    text-align: center;
+    padding: 8px 16px;
+    font-size: clamp(0.85rem, 1.2vw, 1.05rem);
+    letter-spacing: 0.22em;
+    color: #ff7a7a;
+    border-top: 1px solid rgba(255, 50, 50, 0.35);
+    text-transform: uppercase;
+    font-weight: 700;
+  }
+
+  /* Launch Setup Overlay */
+  #setup-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    background: rgba(6, 1, 1, 0.94);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+  }
+
+  .setup-box {
+    max-width: 640px;
+    width: 100%;
+    background: #140404;
+    border: 2px solid #ff2a2a;
+    box-shadow: 0 0 50px rgba(255, 25, 25, 0.4);
+    padding: 34px;
+    text-align: center;
+  }
+
+  .setup-box h1 {
+    font-family: var(--ui);
+    font-size: 1.9rem;
+    color: #ff3333;
+    letter-spacing: 0.1em;
+    margin-bottom: 8px;
+  }
+
+  .setup-box p {
+    color: #d6b8b8;
+    font-size: 1.1rem;
+    margin-bottom: 24px;
+  }
+
+  .control-group {
+    margin-bottom: 24px;
+    text-align: left;
+    background: rgba(255, 30, 30, 0.08);
+    padding: 18px;
+    border: 1px solid rgba(255, 50, 50, 0.3);
+  }
+
+  .control-group label {
+    display: flex;
+    justify-content: space-between;
+    font-size: 1.2rem;
+    font-weight: 700;
+    color: #ffffff;
+    margin-bottom: 12px;
+  }
+
+  .control-group label span {
+    color: #ff4444;
+    font-family: var(--ui);
+    font-size: 1.35rem;
+  }
+
+  input[type="range"] {
+    width: 100%;
+    accent-color: #ff2424;
+    cursor: pointer;
+    height: 8px;
+  }
+
+  .preset-row {
+    display: flex;
+    gap: 8px;
+    margin-top: 12px;
+    flex-wrap: wrap;
+  }
+
+  .preset-btn {
+    flex: 1;
+    background: #260707;
+    border: 1px solid #ff3b3b;
+    color: #fff;
+    padding: 6px 10px;
+    font-family: var(--ui);
+    font-size: 0.85rem;
+    cursor: pointer;
+    transition: 0.15s;
+  }
+
+  .preset-btn:hover {
+    background: #ff2424;
+  }
+
+  .launch-btn {
+    width: 100%;
+    padding: 16px;
+    font-family: var(--ui);
+    font-size: 1.3rem;
+    font-weight: 900;
+    letter-spacing: 0.12em;
+    background: #ff1e1e;
+    color: #ffffff;
+    border: none;
+    cursor: pointer;
+    box-shadow: 0 0 25px rgba(255, 30, 30, 0.6);
+    text-transform: uppercase;
+    transition: transform 0.15s, background 0.15s;
+  }
+
+  .launch-btn:hover {
+    background: #ff3b3b;
+    transform: scale(1.02);
+  }
+
+  .shortcut-hint {
+    margin-top: 16px;
+    font-size: 0.95rem;
+    color: #9e7b7b;
+  }
+
+  /* ===== TIME'S UP SCREEN ===== */
+  #timeup-screen {
+    position: fixed; inset: 0; z-index: 30; display: none;
+    flex-direction: column; align-items: center; justify-content: center; text-align: center;
+    background: radial-gradient(circle at 50% 45%, #6e0000 0%, #0a0000 78%);
+    overflow: hidden;
+  }
+  #timeup-screen.show { display: flex; animation: tuImpact .6s cubic-bezier(.16,1,.3,1) both; }
+  @keyframes tuImpact { 0% { opacity:0; transform:scale(1.25); filter:brightness(4);} 100% { opacity:1; transform:scale(1); filter:none;} }
+  #timeup-screen::before, #timeup-screen::after {
+    content:''; position:absolute; left:0; right:0; height:5vh;
+    background: repeating-linear-gradient(-45deg,#ff1e1e,#ff1e1e 26px,#140303 26px,#140303 52px);
+  }
+  #timeup-screen::before { top:0; } #timeup-screen::after { bottom:0; }
+  .tu-flash { position:absolute; inset:0; background:#ff1e1e; opacity:0; pointer-events:none; }
+  #timeup-screen.show .tu-flash { animation: tuFlash 1s ease-out 3; }
+  @keyframes tuFlash { 0% { opacity:.55; } 100% { opacity:0; } }
+  .tu-kicker { font-size: clamp(1.3rem,2.6vw,2.6rem); font-weight:800; letter-spacing:.3em; color:#ff8a8a; text-transform:uppercase; margin-bottom:2vh; }
+  .tu-big {
+    font-size: min(14.5vw, 30vh); white-space:nowrap; font-weight:900; line-height:1; color:#fff; letter-spacing:.02em; text-transform:uppercase;
+    text-shadow: 0 0 30px #ff1a1a, 0 0 80px #ff0000, 0 0 140px rgba(255,0,0,.6);
+    animation: tuShake 2.4s infinite;
+  }
+  @keyframes tuShake { 0%,86%,100% { transform:translate(0); } 88% { transform:translate(-.6vw,.3vh) skewX(-3deg); } 90% { transform:translate(.7vw,-.3vh) skewX(3deg); } 92% { transform:translate(-.3vw,0); } }
+  .tu-clock { font-variant-numeric:tabular-nums; font-size: min(6vw,10vh); font-weight:900; color:#ff2a2a; margin-top:2vh; animation: tuBlink 1s steps(2) infinite; }
+  @keyframes tuBlink { 50% { opacity:.15; } }
+  .tu-sub { margin-top:3vh; font-size: min(2.6vw,4.6vh); font-weight:800; letter-spacing:.14em; color:#ffd1d1; text-transform:uppercase; }
+  .tu-sub small { display:block; margin-top:1.4vh; font-size:.6em; letter-spacing:.22em; color:#ff7a7a; }
+
+  /* ===== ROUND 2 WAIT SCREEN (cold / icy palette) ===== */
+  #round2-screen {
+    position: fixed; inset: 0; z-index: 30; display: none;
+    flex-direction: column; align-items: center; justify-content: center; text-align: center;
+    background:
+      radial-gradient(circle at 50% 40%, rgba(20,70,110,.55) 0%, rgba(2,10,22,.97) 70%),
+      linear-gradient(180deg, #03101d, #010710);
+    overflow: hidden; color:#e6f6ff;
+  }
+  #round2-screen.show { display: flex; animation: r2In 1.6s ease both; }
+  @keyframes r2In { from { opacity:0; filter:blur(14px);} to { opacity:1; filter:none;} }
+  #r2-canvas { position:absolute; inset:0; width:100%; height:100%; }
+  .r2-frame { position:absolute; inset:3vh 2.4vw; border:2px solid rgba(120,210,255,.55);
+    box-shadow: 0 0 40px rgba(80,180,255,.35), inset 0 0 60px rgba(80,180,255,.14); pointer-events:none; }
+  .r2-inner { position:relative; z-index:2; padding:0 6vw 6vh; display:flex; flex-direction:column; align-items:center; }
+  .r2-kicker { font-size: clamp(1.1rem,2.1vw,2.1rem); font-weight:800; letter-spacing:.32em; color:#7fd4ff; text-transform:uppercase; }
+  .r2-title { margin-top:2vh; white-space:nowrap; font-size: min(8.2vw,15vh); font-weight:900; line-height:1; letter-spacing:.04em; text-transform:uppercase; color:#f2fbff;
+    text-shadow: 0 0 22px rgba(90,200,255,.85), 0 0 70px rgba(40,140,255,.55); animation: r2Breathe 4s ease-in-out infinite; }
+  @keyframes r2Breathe { 50% { text-shadow: 0 0 10px rgba(90,200,255,.5), 0 0 40px rgba(40,140,255,.3); opacity:.88; } }
+  .r2-round { margin-top:1.6vh; font-size: min(2.8vw,5vh); font-weight:800; letter-spacing:.16em; color:#b8e8ff; text-transform:uppercase; }
+  .r2-status { margin-top:4vh; display:flex; align-items:center; gap:1.4vw; font-size: clamp(1.1rem,2vw,2rem); font-weight:800; letter-spacing:.2em; color:#ffe9a8; text-transform:uppercase; }
+  .r2-dots span { display:inline-block; animation: r2Dot 1.4s infinite; opacity:.2; } .r2-dots span:nth-child(2){animation-delay:.25s} .r2-dots span:nth-child(3){animation-delay:.5s}
+  @keyframes r2Dot { 40% { opacity:1; } }
+  .r2-bar { margin-top:2.4vh; width:min(60vw,900px); height:8px; background:rgba(120,210,255,.18); border-radius:4px; overflow:hidden; }
+  .r2-bar i { display:block; height:100%; width:30%; background:linear-gradient(90deg,transparent,#7fd4ff,transparent); animation: r2Scan 2.6s ease-in-out infinite; }
+  @keyframes r2Scan { from { transform:translateX(-100%);} to { transform:translateX(340%);} }
+  .r2-note { margin-top:3vh; max-width:70vw; font-size: clamp(1rem,1.7vw,1.8rem); font-weight:700; line-height:1.45; letter-spacing:.05em; color:#cfe9f7; }
+  .r2-note b { color:#fff; }
+  .r2-wait { margin-top:2.6vh; font-variant-numeric:tabular-nums; font-size: clamp(1rem,1.6vw,1.6rem); font-weight:700; letter-spacing:.24em; color:#6fb4d8; text-transform:uppercase; }
+  .r2-foot { position:absolute; z-index:2; bottom:5vh; left:0; right:0; font-size: clamp(.85rem,1.3vw,1.3rem); font-weight:800; letter-spacing:.26em; color:#7fd4ff; text-transform:uppercase; }
+
+  /* Floating Mini HUD Controls */
+  #hud-controls {
+    position: fixed;
+    bottom: 2.2vh;
+    right: 2.4vw;
+    z-index: 50;
+    display: flex;
+    gap: 8px;
+    opacity: 0;
+    transition: opacity 0.25s;
+  }
+
+  #hud-controls:hover, body.hud-show #hud-controls {
+    opacity: 1;
+  }
+
+  .hud-btn {
+    background: rgba(25, 4, 4, 0.9);
+    border: 1px solid #ff3b3b;
+    color: #fff;
+    padding: 6px 12px;
+    font-family: var(--ui);
+    font-weight: 700;
+    font-size: 0.9rem;
+    cursor: pointer;
+    text-transform: uppercase;
+  }
+
+  .hud-btn:hover {
+    background: #ff2424;
+  }
+</style>
+</head>
+<body>
+
+<div id="bg-layer"></div>
+<div id="vignette"></div>
+<div id="red-strobe"></div>
+
+<!-- Setup Screen -->
+<div id="setup-overlay">
+  <div class="setup-box">
+    <h1>EMERGENCY BROADCAST SETUP</h1>
+    <p>Apex Cold Logistics &bull; Classroom Simulation Projector</p>
+
+    <div class="control-group">
+      <label>
+        COUNTDOWN DURATION (1 – 20 MIN):
+        <span id="duration-label">05:00</span>
+      </label>
+      <input type="range" id="duration-slider" min="1" max="20" value="5" step="1">
+      <div class="preset-row">
+        <button type="button" class="preset-btn" onclick="setMinutes(1)">1 MIN</button>
+        <button type="button" class="preset-btn" onclick="setMinutes(3)">3 MIN</button>
+        <button type="button" class="preset-btn" onclick="setMinutes(5)">5 MIN</button>
+        <button type="button" class="preset-btn" onclick="setMinutes(10)">10 MIN</button>
+        <button type="button" class="preset-btn" onclick="setMinutes(15)">15 MIN</button>
+        <button type="button" class="preset-btn" onclick="setMinutes(20)">20 MIN</button>
+      </div>
+    </div>
+
+    <div class="control-group">
+      <label>SIREN VOLUME: <span id="vol-label">25%</span></label>
+      <input type="range" id="vol-slider" min="0" max="100" value="25" step="5">
+    </div>
+
+    <div class="control-group" style="display:flex; align-items:center; justify-content:space-between;">
+      <span style="font-size:1.1rem; font-weight:700;">CONTINUE SIREN HORN DURING TIMER:</span>
+      <input type="checkbox" id="continuous-siren-chk" checked style="width:22px; height:22px; accent-color:#ff2424; cursor:pointer;">
+    </div>
+
+    <div class="control-group" style="display:flex; align-items:center; justify-content:space-between;">
+      <span style="font-size:1.1rem; font-weight:700;">AUTO-SHOW "WAIT FOR ROUND 2" 10 SEC AFTER TIME'S UP:</span>
+      <input type="checkbox" id="auto-r2-chk" checked style="width:22px; height:22px; accent-color:#ff2424; cursor:pointer; flex-shrink:0; margin-left:12px;">
+    </div>
+
+    <button class="launch-btn" onclick="startBroadcast()">&#9654; LAUNCH CRITICAL ALERT</button>
+    <div class="shortcut-hint">
+      Press <b>F11</b> for Fullscreen &bull; <b>SPACE</b> Pause/Resume &bull; <b>S</b> Skip Intro &bull; <b>X</b> Stop/Start Sound &bull; <b>&uarr;&darr;</b> Volume &bull; <b>+/-</b> Minutes &bull; <b>N</b> Round 2 screen &bull; <b>B</b> Back &bull; <b>R</b> Reset
+    </div>
+  </div>
+</div>
+
+<!-- Main Projector Display -->
+<div id="broadcast-frame">
+  <div class="hazard-bar"></div>
+
+  <div id="top-header">
+    <div id="main-alert-title">CRITICAL ALERT</div>
+  </div>
+
+  <div id="stage">
+    <!-- Dynamic Intro Slide Container -->
+    <div id="intro-slide"></div>
+
+    <!-- Final Dashboard: Timer + Full Crisis Summary (stays on screen) -->
+    <div id="final-dashboard">
+      <div class="fd-top">
+        <h2>YOUR COMPANY IS IN CRISIS</h2>
+        <p>WHAT WILL YOU DO TO SAVE THE INVENTORY?</p>
+        <div id="countdown-display">05:00</div>
+      </div>
+
+      <div id="crisis-summary-grid">
+        <div class="crisis-card">
+          <div class="crisis-card-label">Facility &amp; Incident</div>
+          <div class="crisis-card-value">GRID LOST</div>
+          <div class="crisis-card-note">Apex Cold Logistics</div>
+        </div>
+        <div class="crisis-card">
+          <div class="crisis-card-label">Normal Power Restoration</div>
+          <div class="crisis-card-value">8 HOURS</div>
+          <div class="crisis-card-note">Utility repair estimate</div>
+        </div>
+        <div class="crisis-card danger">
+          <div class="crisis-card-label">Standby Generator Capacity</div>
+          <div class="crisis-card-value">3 HOURS ONLY</div>
+          <div class="crisis-card-note">5-hour power deficit</div>
+        </div>
+        <div class="crisis-card">
+          <div class="crisis-card-label">Required Storage Temperature</div>
+          <div class="crisis-card-value">&minus;18&deg;C</div>
+          <div class="crisis-card-note">Cold chain integrity threshold</div>
+        </div>
+        <div class="crisis-card">
+          <div class="crisis-card-label">Total Inventory at Risk</div>
+          <div class="crisis-card-value">&#8377;12 CRORE</div>
+          <div class="crisis-card-note">If the cold chain breaks</div>
+        </div>
+        <div class="crisis-card danger">
+          <div class="crisis-card-label">Potential Inventory Loss</div>
+          <div class="crisis-card-value">&#8377;3 CRORE</div>
+          <div class="crisis-card-note">Immediate financial impact</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="bottom-footer">
+    EMERGENCY BROADCAST SYSTEM &bull; IMMEDIATE ACTION REQUIRED
+  </div>
+
+  <div class="hazard-bar bottom"></div>
+</div>
+
+<!-- TIME'S UP screen -->
+<div id="timeup-screen">
+  <div class="tu-flash"></div>
+  <div class="tu-kicker">&#9888; Countdown complete &#9888;</div>
+  <div class="tu-big">TIME'S UP</div>
+  <div class="tu-clock">00:00</div>
+  <div class="tu-sub">Pencils down &bull; Submit your response now<small>No further changes will be accepted</small></div>
+</div>
+
+<!-- ROUND 2 WAIT screen -->
+<div id="round2-screen">
+  <canvas id="r2-canvas"></canvas>
+  <div class="r2-frame"></div>
+  <div class="r2-inner">
+    <div class="r2-kicker">Round 1 &bull; The Paper Trail &bull; Submissions closed</div>
+    <div class="r2-title">Wait for Round 2</div>
+    <div class="r2-round">Round 2 &mdash; The Capital Restructuring</div>
+    <div class="r2-status"><span>Evaluating Round 1 performance</span><span class="r2-dots"><span>&bull;</span><span>&bull;</span><span>&bull;</span></span></div>
+    <div class="r2-bar"><i></i></div>
+    <div class="r2-note">Your Round 1 investigation reports are being scored.<br><b>Only shortlisted teams</b> will be selected to advance to Round 2.<br>The selected teams will be announced shortly.</div>
+    <div class="r2-wait">Waiting <span id="r2-wait-clock">00:00</span></div>
+  </div>
+  <div class="r2-foot">Remain seated &bull; Do not communicate with other teams</div>
+</div>
+
+<div id="toast" style="position:fixed;top:14px;right:18px;z-index:60;background:rgba(25,4,4,.92);border:1px solid #ff3b3b;padding:8px 16px;font-weight:700;opacity:0;transition:opacity .25s;pointer-events:none"></div>
+<!-- Subtle Projector Controls -->
+<div id="hud-controls">
+  <button class="hud-btn" onclick="togglePause()" id="btn-pause">Pause</button>
+  <button class="hud-btn" onclick="skipToFinal()" id="btn-skip">Skip Intro</button>
+  <button class="hud-btn" onclick="nextScreen()">Next Screen</button>
+  <button class="hud-btn" onclick="backScreen()">Back</button>
+  <button class="hud-btn" onclick="toggleMute()" id="btn-mute">Stop Siren</button>
+  <button class="hud-btn" onclick="changeVolume(-0.05)">Vol &minus;</button>
+  <button class="hud-btn" onclick="changeVolume(0.05)">Vol +</button>
+  <button class="hud-btn" onclick="addMinutes(1)">+1 Min</button>
+  <button class="hud-btn" onclick="restartTimer()">Restart Timer</button>
+  <button class="hud-btn" onclick="resetApp()">Reset</button>
+</div>
+
+<script>
+  const slider = document.getElementById('duration-slider');
+  const durationLabel = document.getElementById('duration-label');
+  const setupOverlay = document.getElementById('setup-overlay');
+  const introSlideEl = document.getElementById('intro-slide');
+  const finalDashboardEl = document.getElementById('final-dashboard');
+  const mainAlertTitle = document.getElementById('main-alert-title');
+  const countdownDisplay = document.getElementById('countdown-display');
+  const redStrobe = document.getElementById('red-strobe');
+
+  let selectedMinutes = 5;
+  let remainingSeconds = 300;
+  let isPaused = false;
+  let isMuted = false;      // true = siren stopped by presenter
+  let masterVol = 0.25;     // 0..1, kept LOW by default
+  let continuousSiren = true;
+  let phase = 'setup'; // 'setup', 'intro', 'countdown', 'done'
+  let slideIndex = 0;
+  let slideTimeout = null;
+  let timerInterval = null;
+
+  // ===== Siren: the uploaded MP3, played with a LOW -> HIGH pitch climb =====
+  // playbackRate with preservesPitch=false raises/lowers pitch together with speed.
+  const siren = new Audio('danger_siren.mp3');
+  siren.loop = true;
+  siren.preload = 'auto';
+  ['preservesPitch', 'mozPreservesPitch', 'webkitPreservesPitch'].forEach(k => { if (k in siren) siren[k] = false; });
+
+  const RATE_LOW = 0.70;    // deep, low-pitched start
+  const RATE_HIGH = 1.45;   // sharp, high-pitched peak
+  let introElapsedMs = 0;
+  let introTotalMs = 0;
+  let pitchTimer = null;
+  let countdownTotal = 0;
+
+  // ===== Time's-up horn (plays on EVERY time-up) and cold ambient loop for the Round 2 screen =====
+  const hornSnd = new Audio('timeup_horn.mp3');
+  hornSnd.preload = 'auto';
+  const chillSnd = new Audio('round2_chill.mp3');
+  chillSnd.loop = true;
+  chillSnd.preload = 'auto';
+  let autoR2Timer = null, r2ClockTimer = null, r2Start = 0;
+
+  function applyEndVolumes() {
+    hornSnd.volume = Math.min(1, masterVol * 2.2);
+    chillSnd.volume = Math.min(1, masterVol * 1.8);
+  }
+  function playSnd(a) {
+    applyEndVolumes();
+    if (isMuted) return;
+    const pr = a.play(); if (pr && pr.catch) pr.catch(() => {});
+  }
+  function stopEndSounds() {
+    hornSnd.pause(); hornSnd.currentTime = 0;
+    chillSnd.pause(); chillSnd.currentTime = 0;
+  }
+
+  const timeupScreen = document.getElementById('timeup-screen');
+  const round2Screen = document.getElementById('round2-screen');
+
+  function leaveEndScreens() {
+    clearTimeout(autoR2Timer); clearInterval(r2ClockTimer);
+    timeupScreen.classList.remove('show');
+    round2Screen.classList.remove('show');
+    stopR2Particles();
+    stopEndSounds();
+  }
+
+  function showTimeUp() {
+    clearInterval(timerInterval);
+    stopSirenLoop();
+    clearTimeout(autoR2Timer);
+    redStrobe.classList.remove('strobe-active');
+    phase = 'timeup';
+    mainAlertTitle.textContent = "TIME EXPIRED - SUBMIT RESPONSE";
+    countdownDisplay.textContent = "00:00";
+    countdownDisplay.classList.remove('timer-critical');
+    round2Screen.classList.remove('show'); clearInterval(r2ClockTimer); stopR2Particles(); chillSnd.pause(); chillSnd.currentTime = 0;
+    timeupScreen.classList.remove('show'); void timeupScreen.offsetWidth; timeupScreen.classList.add('show');
+    hornSnd.currentTime = 0; playSnd(hornSnd);
+    if (document.getElementById('auto-r2-chk').checked) {
+      autoR2Timer = setTimeout(showRound2, 10000);
+    }
+  }
+
+  function showRound2() {
+    clearTimeout(autoR2Timer);
+    phase = 'round2';
+    timeupScreen.classList.remove('show');
+    hornSnd.pause(); hornSnd.currentTime = 0;
+    round2Screen.classList.remove('show'); void round2Screen.offsetWidth; round2Screen.classList.add('show');
+    chillSnd.currentTime = 0; playSnd(chillSnd);
+    r2Start = Date.now();
+    const wc = document.getElementById('r2-wait-clock');
+    wc.textContent = '00:00';
+    clearInterval(r2ClockTimer);
+    r2ClockTimer = setInterval(() => { wc.textContent = formatTime(Math.floor((Date.now() - r2Start) / 1000)); }, 1000);
+    startR2Particles();
+  }
+
+  function nextScreen() { if (phase === 'timeup') showRound2(); }
+  function backScreen() {
+    if (phase !== 'round2') return;
+    clearTimeout(autoR2Timer);
+    phase = 'timeup';
+    round2Screen.classList.remove('show'); clearInterval(r2ClockTimer); stopR2Particles();
+    chillSnd.pause(); chillSnd.currentTime = 0;
+    timeupScreen.classList.add('show');
+  }
+
+  // Resume the countdown after +/- minutes or restart from either end screen
+  function resumeCountdownFromEnd() {
+    leaveEndScreens();
+    redStrobe.classList.add('strobe-active');
+    mainAlertTitle.textContent = 'EMERGENCY RESPONSE ACTIVATED';
+    phase = 'countdown';
+    if (continuousSiren && !isMuted) startSirenLoop();
+    enterFinalCountdownPhase();
+  }
+
+  // Drifting ice-crystal particles for the Round 2 wait screen
+  const r2Canvas = document.getElementById('r2-canvas');
+  let r2Raf = null, r2Parts = [];
+  function startR2Particles() {
+    const ctx = r2Canvas.getContext('2d');
+    const fit = () => { r2Canvas.width = innerWidth; r2Canvas.height = innerHeight; };
+    fit(); window.addEventListener('resize', fit);
+    r2Parts = Array.from({ length: 110 }, () => ({
+      x: Math.random() * r2Canvas.width, y: Math.random() * r2Canvas.height,
+      r: .6 + Math.random() * 2.6, vy: .15 + Math.random() * .6, vx: (Math.random() - .5) * .35, p: Math.random() * 6.28
+    }));
+    cancelAnimationFrame(r2Raf);
+    const tick = () => {
+      ctx.clearRect(0, 0, r2Canvas.width, r2Canvas.height);
+      for (const q of r2Parts) {
+        q.y += q.vy; q.p += .01; q.x += q.vx + Math.sin(q.p) * .3;
+        if (q.y > r2Canvas.height + 5) { q.y = -5; q.x = Math.random() * r2Canvas.width; }
+        ctx.beginPath(); ctx.arc(q.x, q.y, q.r, 0, 6.283);
+        ctx.fillStyle = 'rgba(190,235,255,' + (.25 + .45 * Math.abs(Math.sin(q.p))) + ')';
+        ctx.shadowColor = 'rgba(120,210,255,.9)'; ctx.shadowBlur = 8; ctx.fill();
+      }
+      r2Raf = requestAnimationFrame(tick);
+    };
+    tick();
+  }
+  function stopR2Particles() { cancelAnimationFrame(r2Raf); r2Raf = null; }
+
+  function setSirenRate(r) {
+    siren.playbackRate = Math.min(4, Math.max(0.25, r));
+  }
+
+  // Pitch follows the phase: rises across the whole intro, then eases back to a
+  // steady level during the countdown and climbs again in the final 30 seconds.
+  function updatePitch() {
+    if (phase === 'intro') {
+      const t = introTotalMs ? Math.min(1, introElapsedMs / introTotalMs) : 1;
+      setSirenRate(RATE_LOW + (RATE_HIGH - RATE_LOW) * t);
+      siren.volume = masterVol * (0.45 + 0.55 * t);
+    } else if (phase === 'countdown') {
+      let r = 1.0;
+      if (remainingSeconds <= 30) {
+        r = 1.0 + (RATE_HIGH - 1.0) * (1 - remainingSeconds / 30);
+      }
+      setSirenRate(r);
+      siren.volume = masterVol * 0.5;
+    }
+  }
+
+  function startSirenLoop() {
+    stopSirenLoop();
+    siren.currentTime = 0;
+    setSirenRate(RATE_LOW);
+    siren.volume = masterVol * 0.45;
+    if (isMuted) return;
+    const pr = siren.play();
+    if (pr && pr.catch) pr.catch(() => {});
+    let last = performance.now();
+    pitchTimer = setInterval(() => {
+      const now = performance.now();
+      if (phase === 'intro' && !isPaused) introElapsedMs += now - last;
+      last = now;
+      updatePitch();
+    }, 100);
+  }
+
+  function stopSirenLoop() {
+    if (pitchTimer) { clearInterval(pitchTimer); pitchTimer = null; }
+    siren.pause();
+  }
+
+  // Intro Sequence matching the exact slides from the uploaded video
+  const slides = [
+    {
+      header: "CRITICAL ALERT",
+      kicker: "SYSTEM INCIDENT DETECTED",
+      headline: "POWER GRID FAILURE",
+      sub: "APEX COLD LOGISTICS",
+      duration: 3200
+    },
+    {
+      header: "CRITICAL ALERT",
+      kicker: "FACILITY STATUS",
+      headline: "PRIMARY WAREHOUSE",
+      sub: "GRID POWER LOST",
+      duration: 2800
+    },
+    {
+      header: "CRITICAL ALERT",
+      kicker: "NORMAL POWER RESTORATION",
+      headline: "08 HOURS",
+      sub: "UTILITY REPAIR ESTIMATE",
+      duration: 2600
+    },
+    {
+      header: "CRITICAL ALERT",
+      kicker: "STANDBY GENERATOR CAPACITY",
+      headline: "03 HOURS ONLY",
+      sub: "CRITICAL 05-HOUR POWER DEFICIT",
+      duration: 2800
+    },
+    {
+      header: "CRITICAL ALERT",
+      kicker: "REQUIRED STORAGE TEMPERATURE",
+      headline: "-18°C",
+      sub: "COLD CHAIN INTEGRITY THRESHOLD",
+      duration: 2600
+    },
+    {
+      header: "CRITICAL ALERT",
+      kicker: "TOTAL EXPOSURE",
+      headline: "₹12 CRORE",
+      sub: "INVENTORY AT RISK",
+      duration: 2600
+    },
+    {
+      header: "CRITICAL ALERT",
+      kicker: "IMMEDIATE FINANCIAL IMPACT",
+      headline: "₹3 CRORE",
+      sub: "POTENTIAL INVENTORY LOSS",
+      duration: 2800
+    }
+  ];
+
+  function formatTime(totalSec) {
+    const mins = Math.floor(totalSec / 60);
+    const secs = totalSec % 60;
+    return String(mins).padStart(2, '0') + ':' + String(secs).padStart(2, '0');
+  }
+
+  function setMinutes(m) {
+    selectedMinutes = m;
+    slider.value = m;
+    durationLabel.textContent = formatTime(m * 60);
+  }
+
+  slider.addEventListener('input', (e) => {
+    selectedMinutes = parseInt(e.target.value, 10);
+    durationLabel.textContent = formatTime(selectedMinutes * 60);
+  });
+
+  const volSlider = document.getElementById('vol-slider');
+  volSlider.addEventListener('input', () => {
+    masterVol = volSlider.value / 100;
+    document.getElementById('vol-label').textContent = volSlider.value + '%';
+  });
+
+  function startBroadcast() {
+    continuousSiren = document.getElementById('continuous-siren-chk').checked;
+    remainingSeconds = selectedMinutes * 60;
+    countdownDisplay.textContent = formatTime(remainingSeconds);
+    countdownDisplay.classList.remove('timer-critical');
+
+    setupOverlay.style.display = 'none';
+    redStrobe.classList.add('strobe-active');
+    isPaused = false;
+    document.getElementById('btn-pause').textContent = 'Pause';
+
+    phase = 'intro';
+    slideIndex = 0;
+    finalDashboardEl.style.display = 'none';
+    introSlideEl.style.display = 'block';
+
+    introElapsedMs = 0;
+    introTotalMs = slides.reduce((n, x) => n + x.duration, 0);
+    document.body.classList.remove('final');
+    startSirenLoop();
+    renderSlide();
+  }
+
+  function renderSlide() {
+    if (phase !== 'intro') return;
+    if (slideIndex >= slides.length) {
+      enterFinalCountdownPhase();
+      return;
+    }
+
+    const s = slides[slideIndex];
+    mainAlertTitle.textContent = s.header;
+    introSlideEl.innerHTML = `
+      <div class="fade-in-up">
+        <div class="slide-kicker">${s.kicker}</div>
+        <div class="slide-headline">${s.headline}</div>
+        <div class="slide-sub">${s.sub}</div>
+      </div>
+    `;
+
+    slideTimeout = setTimeout(() => {
+      if (!isPaused && phase === 'intro') {
+        slideIndex++;
+        renderSlide();
+      }
+    }, s.duration);
+  }
+
+  function enterFinalCountdownPhase() {
+    clearTimeout(slideTimeout);
+    phase = 'countdown';
+    document.body.classList.add('final');
+    if (!continuousSiren) siren.pause();
+    updatePitch();
+    mainAlertTitle.textContent = "EMERGENCY RESPONSE ACTIVATED";
+    introSlideEl.style.display = 'none';
+    finalDashboardEl.style.display = 'flex';
+    finalDashboardEl.classList.add('fade-in-up');
+    countdownDisplay.textContent = formatTime(remainingSeconds);
+
+    clearInterval(timerInterval);
+    timerInterval = setInterval(() => {
+      if (isPaused || phase !== 'countdown') return;
+
+      if (remainingSeconds > 0) {
+        remainingSeconds--;
+        countdownDisplay.textContent = formatTime(remainingSeconds);
+
+        if (remainingSeconds <= 30) {
+          countdownDisplay.classList.add('timer-critical');
+        }
+      } else {
+        showTimeUp();
+      }
+    }, 1000);
+  }
+
+  function skipToFinal() {
+    if (phase === 'intro') {
+      enterFinalCountdownPhase();
+    }
+  }
+
+  function togglePause() {
+    if (phase !== 'intro' && phase !== 'countdown') return;
+    isPaused = !isPaused;
+    document.getElementById('btn-pause').textContent = isPaused ? 'Resume' : 'Pause';
+    if (isPaused) {
+      redStrobe.classList.remove('strobe-active');
+      clearTimeout(slideTimeout);
+      siren.pause();
+    } else {
+      redStrobe.classList.add('strobe-active');
+      if (phase === 'intro' || continuousSiren) { const pr = siren.play(); if (pr && pr.catch) pr.catch(() => {}); }
+      if (phase === 'intro') {
+        renderSlide();
+      }
+    }
+  }
+
+  function sirenBtnLabel() {
+    document.getElementById('btn-mute').textContent = isMuted ? 'Start Sound' : 'Stop Sound';
+  }
+
+  // Stop / start the siren (starting again restarts it from the beginning)
+  function toggleMute() {
+    if (phase === 'setup') return;
+    isMuted = !isMuted;
+    sirenBtnLabel();
+    if (phase === 'timeup' || phase === 'round2') {
+      const a = phase === 'timeup' ? hornSnd : chillSnd;
+      if (isMuted) a.pause(); else { a.currentTime = 0; playSnd(a); }
+    } else if (isMuted) {
+      siren.pause();
+    } else if (phase === 'intro' || phase === 'countdown') {
+      siren.currentTime = 0;
+      updatePitch();
+      const pr = siren.play(); if (pr && pr.catch) pr.catch(() => {});
+    }
+  }
+
+  function changeVolume(d) {
+    masterVol = Math.min(1, Math.max(0.02, Math.round((masterVol + d) * 100) / 100));
+    updatePitch(); applyEndVolumes();
+    showToast('Volume ' + Math.round(masterVol * 100) + '%');
+  }
+
+  // +/- minutes on the running countdown
+  function addMinutes(m) {
+    const ended = phase === 'timeup' || phase === 'round2';
+    if (phase !== 'countdown' && !ended) return;
+    remainingSeconds = Math.max(0, remainingSeconds + m * 60);
+    countdownDisplay.textContent = formatTime(remainingSeconds);
+    if (remainingSeconds > 30) countdownDisplay.classList.remove('timer-critical');
+    if (ended && remainingSeconds > 0) { resumeCountdownFromEnd(); }
+    showToast((m > 0 ? '+' : '') + m + ' min');
+  }
+
+  function restartTimer() {
+    const ended = phase === 'timeup' || phase === 'round2';
+    if (phase !== 'countdown' && !ended) return;
+    remainingSeconds = selectedMinutes * 60;
+    countdownDisplay.classList.remove('timer-critical');
+    mainAlertTitle.textContent = 'EMERGENCY RESPONSE ACTIVATED';
+    if (ended) { resumeCountdownFromEnd(); } else { countdownDisplay.textContent = formatTime(remainingSeconds); }
+    showToast('Timer restarted');
+  }
+
+  let toastTimer = null;
+  function showToast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg; t.style.opacity = 1;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { t.style.opacity = 0; }, 1400);
+  }
+
+  function resetApp() {
+    clearTimeout(slideTimeout);
+    clearInterval(timerInterval);
+    stopSirenLoop();
+    leaveEndScreens();
+    redStrobe.classList.remove('strobe-active');
+    phase = 'setup';
+    isMuted = false; sirenBtnLabel();
+    document.body.classList.remove('final');
+    countdownDisplay.classList.remove('timer-critical');
+    mainAlertTitle.textContent = 'CRITICAL ALERT';
+    setupOverlay.style.display = 'flex';
+  }
+
+  // Controls appear when the mouse moves, then fade out so the projector stays clean
+  let hudTimer = null;
+  document.addEventListener('mousemove', () => {
+    document.body.classList.add('hud-show');
+    clearTimeout(hudTimer);
+    hudTimer = setTimeout(() => document.body.classList.remove('hud-show'), 3000);
+  });
+
+  // Keyboard Shortcuts for Classroom Presenter
+  document.addEventListener('keydown', (e) => {
+    if (phase === 'setup') return;
+    if (e.code === 'Space') {
+      e.preventDefault();
+      togglePause();
+    } else if (e.key.toLowerCase() === 's') {
+      skipToFinal();
+    } else if (e.key.toLowerCase() === 'm' || e.key.toLowerCase() === 'x') {
+      toggleMute();
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault(); changeVolume(0.05);
+    } else if (e.key === 'ArrowDown') {
+      e.preventDefault(); changeVolume(-0.05);
+    } else if (e.key === '+' || e.key === '=') {
+      addMinutes(1);
+    } else if (e.key === '-') {
+      addMinutes(-1);
+    } else if (e.key.toLowerCase() === 'n') {
+      nextScreen();
+    } else if (e.key.toLowerCase() === 'b') {
+      backScreen();
+    } else if (e.key.toLowerCase() === 't') {
+      restartTimer();
+    } else if (e.key.toLowerCase() === 'r') {
+      resetApp();
+    }
+  });
+</script>
+</body>
+</html>
