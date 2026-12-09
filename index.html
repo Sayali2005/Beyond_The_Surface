@@ -604,16 +604,18 @@
         </div>
 
         <div class="control-group">
-          <label><b>SOUND VOLUME</b> <span id="vol-label">25%</span></label>
-          <input type="range" id="vol-slider" min="0" max="100" value="25" step="5">
+          <label><b>SOUND VOLUME</b> <span id="vol-label">40%</span></label>
+          <input type="range" id="vol-slider" min="0" max="100" value="40" step="5">
         </div>
       </div>
 
       <div class="setup-col">
-        <label class="control-group toggle-row">
-          <span>CONTINUE SIREN HORN DURING TIMER</span>
-          <input type="checkbox" id="continuous-siren-chk" checked>
-        </label>
+        <div class="control-group">
+          <div style="font-weight:800;color:#fff;margin-bottom:6px">AUDIO EXPERIENCE</div>
+          <div style="color:#d6b8b8;line-height:1.5;font-size:.95rem">
+            The siren continues until the “NORMAL POWER RESTORATION – 08 HOURS” slide appears. The chill background music starts on the NORMAL POWER RESTORATION slide and continues through the report / case-study reading period until time is up (no spoken narration).
+          </div>
+        </div>
 
         <label class="control-group toggle-row">
           <span>AUTO-SHOW "WAIT FOR ROUND 2" 10 SEC AFTER TIME'S UP</span>
@@ -745,15 +747,20 @@
   let selectedMinutes = 5;
   let remainingSeconds = 300;
   let isPaused = false;
-  let isMuted = false;      // true = siren stopped by presenter
-  let masterVol = 0.25;     // 0..1, kept LOW by default
-  let continuousSiren = true;
+  let isMuted = false;
+  let masterVol = 0.40;     // 0..1
+  let sirenStopTimer = null;
+  let ambientContext = null;
+  let ambientNodes = [];
+  let ambientGain = null;
+  let synthSirenNodes = [];
+  let synthSirenGain = null;
   let phase = 'setup'; // 'setup', 'intro', 'countdown', 'done'
   let slideIndex = 0;
   let slideTimeout = null;
   let timerInterval = null;
 
-  // ===== Siren: the uploaded MP3, played with a LOW -> HIGH pitch climb =====
+  // ===== Opening siren: plays briefly to get attention, then stops automatically =====
   // playbackRate with preservesPitch=false raises/lowers pitch together with speed.
   const siren = new Audio('danger_siren.mp3');
   siren.loop = true;
@@ -767,10 +774,10 @@
   let pitchTimer = null;
   let countdownTotal = 0;
 
-  // ===== Time's-up horn (plays on EVERY time-up) and cold ambient loop for the Round 2 screen =====
+  // ===== Time's-up horn and cold ambient loop for the Round 2 screen =====
   const hornSnd = new Audio('timeup_horn.mp3');
   hornSnd.preload = 'auto';
-  const chillSnd = new Audio('round2_chill.mp3');
+  const chillSnd = new Audio('reading_chill_ambient.wav');
   chillSnd.loop = true;
   chillSnd.preload = 'auto';
   let autoR2Timer = null, r2ClockTimer = null, r2Start = 0;
@@ -798,11 +805,15 @@
     round2Screen.classList.remove('show');
     stopR2Particles();
     stopEndSounds();
+    stopReadingAmbient();
+    clearTimeout(sirenStopTimer);
   }
 
   function showTimeUp() {
     clearInterval(timerInterval);
     stopSirenLoop();
+    stopReadingAmbient();
+    clearTimeout(sirenStopTimer);
     clearTimeout(autoR2Timer);
     redStrobe.classList.remove('strobe-active');
     phase = 'timeup';
@@ -823,6 +834,7 @@
     timeupScreen.classList.remove('show');
     hornSnd.pause(); hornSnd.currentTime = 0;
     round2Screen.classList.remove('show'); void round2Screen.offsetWidth; round2Screen.classList.add('show');
+    stopReadingAmbient();
     chillSnd.currentTime = 0; playSnd(chillSnd);
     r2Start = Date.now();
     const wc = document.getElementById('r2-wait-clock');
@@ -848,8 +860,8 @@
     redStrobe.classList.add('strobe-active');
     mainAlertTitle.textContent = 'EMERGENCY RESPONSE ACTIVATED';
     phase = 'countdown';
-    if (continuousSiren && !isMuted) startSirenLoop();
     enterFinalCountdownPhase();
+    if (!isMuted) startReadingAmbient();
   }
 
   // Drifting ice-crystal particles for the Round 2 wait screen
@@ -900,14 +912,47 @@
     }
   }
 
+  function startSyntheticSiren() {
+    try {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+      if (!ambientContext) ambientContext = new AudioCtx();
+      if (ambientContext.state === 'suspended') ambientContext.resume().catch(() => {});
+      const osc = ambientContext.createOscillator();
+      const lfo = ambientContext.createOscillator();
+      const lfoDepth = ambientContext.createGain();
+      const gain = ambientContext.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.value = 650;
+      lfo.type = 'sine';
+      lfo.frequency.value = 0.85;
+      lfoDepth.gain.value = 260;
+      lfo.connect(lfoDepth);
+      lfoDepth.connect(osc.frequency);
+      gain.gain.value = masterVol * 0.12;
+      synthSirenGain = gain;
+      osc.connect(gain);
+      gain.connect(ambientContext.destination);
+      osc.start();
+      lfo.start();
+      synthSirenNodes = [osc, lfo, lfoDepth, gain];
+    } catch (err) {
+      showToast('Audio unavailable — check browser and speaker volume');
+    }
+  }
+
   function startSirenLoop() {
     stopSirenLoop();
     siren.currentTime = 0;
     setSirenRate(RATE_LOW);
-    siren.volume = masterVol * 0.45;
+    siren.volume = masterVol * 0.8;
     if (isMuted) return;
     const pr = siren.play();
-    if (pr && pr.catch) pr.catch(() => {});
+    if (pr && pr.catch) {
+      pr.catch(() => {
+        if (phase === 'intro' && slideIndex < 2 && !isMuted && !isPaused) startSyntheticSiren();
+      });
+    }
     let last = performance.now();
     pitchTimer = setInterval(() => {
       const now = performance.now();
@@ -920,6 +965,74 @@
   function stopSirenLoop() {
     if (pitchTimer) { clearInterval(pitchTimer); pitchTimer = null; }
     siren.pause();
+    synthSirenNodes.forEach(node => {
+      try { if (node.stop) node.stop(); } catch (err) {}
+      try { node.disconnect(); } catch (err) {}
+    });
+    synthSirenNodes = [];
+    synthSirenGain = null;
+  }
+
+  // Original chill instrumental soundtrack for report / case-study reading.
+  // This is generated in the browser and does not depend on an external audio file.
+  function startReadingAmbient() {
+    if (isMuted) return;
+    try {
+      chillSnd.loop = true;
+      chillSnd.volume = Math.min(0.88, Math.max(0.45, masterVol * 2.2));
+      const musicPlay = chillSnd.play();
+      if (musicPlay && musicPlay.catch) {
+        musicPlay.catch(() => showToast('Background music could not play — keep reading_chill_ambient.wav beside the HTML file'));
+      }
+      return;
+    } catch (err) {
+      showToast('Background music unavailable — keep reading_chill_ambient.wav beside the HTML file');
+    }
+    try {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+      if (!ambientContext) ambientContext = new AudioCtx();
+      if (ambientContext.state === 'suspended') ambientContext.resume().catch(() => {});
+
+      ambientGain = ambientContext.createGain();
+      ambientGain.gain.value = masterVol * 0.28;
+      ambientGain.connect(ambientContext.destination);
+
+      [130.81, 164.81, 196.00].forEach((frequency, index) => {
+        const osc = ambientContext.createOscillator();
+        const voiceGain = ambientContext.createGain();
+        osc.type = 'sine';
+        osc.frequency.value = frequency;
+        voiceGain.gain.value = [0.34, 0.22, 0.14][index];
+        osc.connect(voiceGain);
+        voiceGain.connect(ambientGain);
+        osc.start();
+        ambientNodes.push(osc, voiceGain);
+      });
+    } catch (err) {
+      showToast('Background audio unavailable — check browser audio settings');
+    }
+  }
+
+  function stopReadingAmbient() {
+    chillSnd.pause();
+    ambientNodes.forEach(node => {
+      try { if (node.stop) node.stop(); } catch (err) {}
+      try { node.disconnect(); } catch (err) {}
+    });
+    ambientNodes = [];
+    if (ambientGain) {
+      try { ambientGain.disconnect(); } catch (err) {}
+      ambientGain = null;
+    }
+  }
+
+  function updateReadingAmbientVolume() {
+    if (ambientGain) ambientGain.gain.value = isMuted ? 0 : masterVol * 0.28;
+    if (synthSirenGain) synthSirenGain.gain.value = masterVol * 0.12;
+    if ((phase === 'countdown' || (phase === 'intro' && slideIndex >= 2)) && !isMuted) {
+      chillSnd.volume = Math.min(0.88, Math.max(0.45, masterVol * 2.2));
+    }
   }
 
   // Intro Sequence matching the exact slides from the uploaded video
@@ -929,49 +1042,49 @@
       kicker: "SYSTEM INCIDENT DETECTED",
       headline: "POWER GRID FAILURE",
       sub: "APEX COLD LOGISTICS",
-      duration: 3200
+      duration: 7000
     },
     {
       header: "CRITICAL ALERT",
       kicker: "FACILITY STATUS",
       headline: "PRIMARY WAREHOUSE",
       sub: "GRID POWER LOST",
-      duration: 2800
+      duration: 6500
     },
     {
       header: "CRITICAL ALERT",
       kicker: "NORMAL POWER RESTORATION",
       headline: "08 HOURS",
       sub: "UTILITY REPAIR ESTIMATE",
-      duration: 2600
+      duration: 6500
     },
     {
       header: "CRITICAL ALERT",
       kicker: "STANDBY GENERATOR CAPACITY",
       headline: "03 HOURS ONLY",
       sub: "CRITICAL 05-HOUR POWER DEFICIT",
-      duration: 2800
+      duration: 7000
     },
     {
       header: "CRITICAL ALERT",
       kicker: "REQUIRED STORAGE TEMPERATURE",
       headline: "-18°C",
       sub: "COLD CHAIN INTEGRITY THRESHOLD",
-      duration: 2600
+      duration: 6500
     },
     {
       header: "CRITICAL ALERT",
       kicker: "TOTAL EXPOSURE",
       headline: "₹12 CRORE",
       sub: "INVENTORY AT RISK",
-      duration: 2600
+      duration: 6500
     },
     {
       header: "CRITICAL ALERT",
       kicker: "IMMEDIATE FINANCIAL IMPACT",
       headline: "₹3 CRORE",
       sub: "POTENTIAL INVENTORY LOSS",
-      duration: 2800
+      duration: 7000
     }
   ];
 
@@ -996,10 +1109,17 @@
   volSlider.addEventListener('input', () => {
     masterVol = volSlider.value / 100;
     document.getElementById('vol-label').textContent = volSlider.value + '%';
+    updatePitch();
+    applyEndVolumes();
+    updateReadingAmbientVolume();
   });
 
   function startBroadcast() {
-    continuousSiren = document.getElementById('continuous-siren-chk').checked;
+    try {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (AudioCtx && !ambientContext) ambientContext = new AudioCtx();
+      if (ambientContext && ambientContext.state === 'suspended') ambientContext.resume().catch(() => {});
+    } catch (err) {}
     remainingSeconds = selectedMinutes * 60;
     countdownDisplay.textContent = formatTime(remainingSeconds);
     countdownDisplay.classList.remove('timer-critical');
@@ -1018,6 +1138,8 @@
     introTotalMs = slides.reduce((n, x) => n + x.duration, 0);
     document.body.classList.remove('final');
     startSirenLoop();
+    clearTimeout(sirenStopTimer);
+    sirenStopTimer = null;
     renderSlide();
   }
 
@@ -1029,6 +1151,11 @@
     }
 
     const s = slides[slideIndex];
+    if (slideIndex === 2) {
+      stopSirenLoop();
+      if (!isMuted) startReadingAmbient();
+      showToast('Opening siren stopped — background music started');
+    }
     mainAlertTitle.textContent = s.header;
     introSlideEl.innerHTML = `
       <div class="fade-in-up">
@@ -1050,8 +1177,10 @@
     clearTimeout(slideTimeout);
     phase = 'countdown';
     document.body.classList.add('final');
-    if (!continuousSiren) siren.pause();
+    stopSirenLoop();
+    clearTimeout(sirenStopTimer);
     updatePitch();
+    if (!isMuted) startReadingAmbient();
     mainAlertTitle.textContent = "EMERGENCY RESPONSE ACTIVATED";
     introSlideEl.style.display = 'none';
     finalDashboardEl.style.display = 'flex';
@@ -1089,9 +1218,20 @@
       redStrobe.classList.remove('strobe-active');
       clearTimeout(slideTimeout);
       siren.pause();
+      synthSirenNodes.forEach(node => {
+        try { if (node.stop) node.stop(); } catch (err) {}
+        try { node.disconnect(); } catch (err) {}
+      });
+      synthSirenNodes = [];
+      synthSirenGain = null;
+      stopReadingAmbient();
     } else {
       redStrobe.classList.add('strobe-active');
-      if (phase === 'intro' || continuousSiren) { const pr = siren.play(); if (pr && pr.catch) pr.catch(() => {}); }
+      if (phase === 'intro' && slideIndex < 2 && !isMuted) {
+        const pr = siren.play();
+        if (pr && pr.catch) pr.catch(() => startSyntheticSiren());
+      }
+      if ((phase === 'countdown' || (phase === 'intro' && slideIndex >= 2)) && !isMuted) startReadingAmbient();
       if (phase === 'intro') {
         renderSlide();
       }
@@ -1112,16 +1252,30 @@
       if (isMuted) a.pause(); else { a.currentTime = 0; playSnd(a); }
     } else if (isMuted) {
       siren.pause();
-    } else if (phase === 'intro' || phase === 'countdown') {
-      siren.currentTime = 0;
-      updatePitch();
-      const pr = siren.play(); if (pr && pr.catch) pr.catch(() => {});
+      synthSirenNodes.forEach(node => {
+        try { if (node.stop) node.stop(); } catch (err) {}
+        try { node.disconnect(); } catch (err) {}
+      });
+      synthSirenNodes = [];
+      synthSirenGain = null;
+      stopReadingAmbient();
+    } else if (phase === 'intro') {
+      if (slideIndex < 2) {
+        siren.currentTime = 0;
+        updatePitch();
+        const pr = siren.play();
+        if (pr && pr.catch) pr.catch(() => startSyntheticSiren());
+      } else {
+        startReadingAmbient();
+      }
+    } else if (phase === 'countdown') {
+      startReadingAmbient();
     }
   }
 
   function changeVolume(d) {
     masterVol = Math.min(1, Math.max(0.02, Math.round((masterVol + d) * 100) / 100));
-    updatePitch(); applyEndVolumes();
+    updatePitch(); applyEndVolumes(); updateReadingAmbientVolume();
     showToast('Volume ' + Math.round(masterVol * 100) + '%');
   }
 
@@ -1158,6 +1312,8 @@
     clearTimeout(slideTimeout);
     clearInterval(timerInterval);
     stopSirenLoop();
+    clearTimeout(sirenStopTimer);
+    stopReadingAmbient();
     leaveEndScreens();
     redStrobe.classList.remove('strobe-active');
     phase = 'setup';
