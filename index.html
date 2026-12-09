@@ -1182,11 +1182,11 @@
     }
 
     const s = slides[slideIndex];
-    if (slideIndex === 2) {
-      stopSirenLoop();
-      if (!isMuted) startReadingAmbient();
-      showToast('Opening siren stopped — background music started');
-    }
+    // if (slideIndex === 2) {
+    //   stopSirenLoop();
+    //   if (!isMuted) startReadingAmbient();
+    //   showToast('Opening siren stopped — background music started');
+    // }
     mainAlertTitle.textContent = s.header;
     introSlideEl.innerHTML = `
       <div class="fade-in-up">
