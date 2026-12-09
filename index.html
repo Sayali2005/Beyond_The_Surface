@@ -901,14 +901,14 @@
     if (phase === 'intro') {
       const t = introTotalMs ? Math.min(1, introElapsedMs / introTotalMs) : 1;
       setSirenRate(RATE_LOW + (RATE_HIGH - RATE_LOW) * t);
-      siren.volume = masterVol * (0.45 + 0.55 * t);
+      siren.volume = masterVol * 0.25 * (0.45 + 0.55 * t);
     } else if (phase === 'countdown') {
       let r = 1.0;
       if (remainingSeconds <= 30) {
         r = 1.0 + (RATE_HIGH - 1.0) * (1 - remainingSeconds / 30);
       }
       setSirenRate(r);
-      siren.volume = masterVol * 0.5;
+      siren.volume = masterVol * 0.15;
     }
   }
 
@@ -929,7 +929,7 @@
       lfoDepth.gain.value = 260;
       lfo.connect(lfoDepth);
       lfoDepth.connect(osc.frequency);
-      gain.gain.value = masterVol * 0.12;
+      gain.gain.value = masterVol * 0.04;
       synthSirenGain = gain;
       osc.connect(gain);
       gain.connect(ambientContext.destination);
@@ -945,7 +945,7 @@
     stopSirenLoop();
     siren.currentTime = 0;
     setSirenRate(RATE_LOW);
-    siren.volume = masterVol * 0.8;
+    siren.volume = masterVol * 0.25;
     if (isMuted) return;
     const pr = siren.play();
     if (pr && pr.catch) {
@@ -979,7 +979,8 @@
     if (isMuted) return;
     try {
       chillSnd.loop = true;
-      chillSnd.volume = Math.min(0.88, Math.max(0.45, masterVol * 2.2));
+      // chillSnd.volume = Math.min(0.92, Math.max(0.45, masterVol * 5.2));
+      chillSnd.volume = Math.min(1.0, masterVol * 2.5);
       const musicPlay = chillSnd.play();
       if (musicPlay && musicPlay.catch) {
         musicPlay.catch(() => showToast('Background music could not play — keep reading_chill_ambient.wav beside the HTML file'));
@@ -1029,9 +1030,10 @@
 
   function updateReadingAmbientVolume() {
     if (ambientGain) ambientGain.gain.value = isMuted ? 0 : masterVol * 0.28;
-    if (synthSirenGain) synthSirenGain.gain.value = masterVol * 0.12;
+    if (synthSirenGain) synthSirenGain.gain.value = masterVol * 0.04;
     if ((phase === 'countdown' || (phase === 'intro' && slideIndex >= 2)) && !isMuted) {
-      chillSnd.volume = Math.min(0.88, Math.max(0.45, masterVol * 2.2));
+      // chillSnd.volume = Math.min(0.92, Math.max(0.45, masterVol * 5.2));
+      chillSnd.volume = Math.min(1.0, masterVol * 2.5);
     }
   }
 
